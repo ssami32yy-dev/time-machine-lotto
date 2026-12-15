@@ -5,6 +5,11 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>타임머신 로또</title>
 <meta name="claude:search" content="로또 6/45 번호 6개를 고르면 2002년 1회부터 1254회까지 같은 번호로 매주 한 장씩 샀다고 가정해 실제 당첨번호와 맞춰 보는 시뮬레이션 게임입니다. 회차가 빠르게 넘어가며 쓴 돈, 받은 돈, 손익 그래프와 당첨 기록이 쌓입니다. 흰 용지 모양의 번호 선택판과 어두운 전광판 화면으로 구성되어 있습니다. 로또 백테스트, 로또 타임머신, 과거 당첨번호 시뮬레이터라고도 부를 수 있습니다.">
+<script async src="https://www.googletagmanager.com/gtag/js?id=G-3Y0J6P5YBR"></script>
+<script>
+window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments)}
+gtag('js',new Date());gtag('config','G-3Y0J6P5YBR',{page_location:location.origin+location.pathname});
+</script>
 <meta property="og:type" content="website">
 <meta property="og:title" content="타임머신 로또">
 <meta property="og:description" content="내 번호로 2002년부터 매주 로또를 샀다면? 실제 당첨번호 1,254회로 돌려 봅니다.">
@@ -315,6 +320,7 @@ table.rk tfoot td{font-weight:800;border-bottom:0}
     <li>1~3등 당첨금은 그 회차의 실제 당첨자에 내가 한 명 더해졌다고 보고 총액을 다시 나눴습니다. 실제로 1등이 없어 이월된 회차라면 이월될 금액을 혼자 받는 것으로 추정합니다.</li>
     <li>1233회부터는 2·3등 금액 자료가 없어 1등 총액과 최근 1년 평균 당첨자 수로 추정했고, 기록에 추정이라고 표시합니다.</li>
     <li>모든 금액은 세금을 떼기 전입니다.</li>
+    <li>방문 통계를 내기 위해 Google 애널리틱스를 사용합니다. 고른 번호와 닉네임은 수집하지 않습니다.</li>
     <li>지난 기록을 돌려 보는 놀이입니다. 어떤 번호든 다음 회차 1등 확률은 8,145,060분의 1로 같습니다.</li>
   </ul>
 </footer>
@@ -357,7 +363,9 @@ const SPEEDS=[14,70,360], HOLD=[0,3600,2400,1500,650];
 const BASE='https://ssami32yy-dev.github.io/time-machine-lotto/';
 const RCOL=['#69c8f2','#b0d840','#ff7272','#fbc400','#c9a0ff','#5fd3c4','#ff9f5a','#aaaaaa'];
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-let rivals=[];
+let rivals=[],pickSrc='default';
+function track(n,p){try{if(typeof gtag==='function')gtag('event',n,p||{})}catch(e){}}
+const gmode=()=>rivals.length?'duel':'solo';
 const netAt=(s,i)=>i<0?0:s.cumWon[i]-s.cumSpent[i];
 function parsePlayers(str){
   const out=[];
@@ -400,7 +408,7 @@ let picks=new Set([4,18,19,20,23,44]), pickLabel='', sim=null, pos=0, playing=fa
 /* ---------- 용지 ---------- */
 const grid=$('grid');
 for(let n=1;n<=45;n++){const b=document.createElement('button');b.type='button';b.className='cell';b.id='cell'+n;b.textContent=n;b.setAttribute('aria-pressed','false');b.addEventListener('click',()=>toggle(n));grid.appendChild(b)}
-function toggle(n){if(picks.has(n))picks.delete(n);else if(picks.size<6)picks.add(n);else return;pickLabel='';picksChanged()}
+function toggle(n){if(picks.has(n))picks.delete(n);else if(picks.size<6)picks.add(n);else return;pickLabel='';pickSrc='manual';picksChanged()}
 function picksChanged(){
   for(let n=1;n<=45;n++)$('cell'+n).setAttribute('aria-pressed',picks.has(n)?'true':'false');
   const arr=[...picks].sort((a,b)=>a-b);
@@ -410,12 +418,12 @@ function picksChanged(){
   $('goBtn').disabled=arr.length!==6;
   resetRun();
 }
-$('autoBtn').addEventListener('click',()=>{const s=new Set();while(s.size<6)s.add(1+Math.floor(Math.random()*45));picks=s;pickLabel='자동으로 고른 번호입니다.';picksChanged()});
-$('pastBtn').addEventListener('click',()=>{const i=Math.floor(Math.random()*N);picks=new Set(D[i].slice(0,6));pickLabel=`${i+1}회(${ymd(dateOf(i))}) 1등 번호입니다. 그 주에만 맞습니다.`;picksChanged()});
+$('autoBtn').addEventListener('click',()=>{const s=new Set();while(s.size<6)s.add(1+Math.floor(Math.random()*45));picks=s;pickLabel='자동으로 고른 번호입니다.';pickSrc='auto';picksChanged()});
+$('pastBtn').addEventListener('click',()=>{const i=Math.floor(Math.random()*N);picks=new Set(D[i].slice(0,6));pickLabel=`${i+1}회(${ymd(dateOf(i))}) 1등 번호입니다. 그 주에만 맞습니다.`;pickSrc='past';picksChanged()});
 $('clearBtn').addEventListener('click',()=>{picks=new Set();pickLabel='';picksChanged()});
 $('goBtn').addEventListener('click',()=>{
   if(picks.size!==6)return;
-  begin();
+  begin();track('game_start',{mode:gmode(),pick_source:pickSrc,players:rivals.length+1});
   $('machine').scrollIntoView({block:'nearest',behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'});
   if(matchMedia('(prefers-reduced-motion:reduce)').matches)skip();else play();
 });
@@ -439,7 +447,7 @@ function frame(t){
   raf=requestAnimationFrame(frame);
 }
 function skip(){if(!sim)return;stop();pos=N;paint();finish()}
-function finish(){playing=false;$('playBtn').textContent='처음부터 다시';$('skipBtn').disabled=true;const n=N-sim.cnt[0];$('status').innerHTML=`<strong>2026년 12월 12일에 도착했습니다.</strong> ${n?`당첨 ${n}번`:'당첨은 한 번도 없었습니다'} · 결과는 아래에 있습니다.`;showResult()}
+function finish(){playing=false;$('playBtn').textContent='처음부터 다시';$('skipBtn').disabled=true;const n=N-sim.cnt[0];track('game_finish',{mode:gmode(),win_count:n,best_rank:[1,2,3,4,5].find(k=>sim.cnt[k])||0,players:rivals.length+1});$('status').innerHTML=`<strong>2026년 12월 12일에 도착했습니다.</strong> ${n?`당첨 ${n}번`:'당첨은 한 번도 없었습니다'} · 결과는 아래에 있습니다.`;showResult()}
 function pulse(){const m=$('machine');m.classList.remove('pulse');void m.offsetWidth;m.classList.add('pulse')}
 function hitNote(i){const r=D[i],rk=sim.rank[i];
   if(rk===1)return r[8]===0?'실제로는 1등이 없어 이월된 회차입니다. 혼자 받는 금액(추정)':`실제 당첨자 ${r[8]}명과 나눈 금액`;
@@ -535,12 +543,12 @@ function showResult(){
 function shareLink(){return buildLink([...rivals.slice(-7).map(r=>({name:r.name,picks:r.picks})),{name:myName()||'친구',picks:[...picks].sort((a,b)=>a-b)}])}
 function shareText(){const net=netAt(sim,N-1);return `타임머신 로또: 내 번호로 24년을 샀더니 ${signed(net)}. 이길 수 있으면 이겨 보세요.`}
 function showLink(){const u=shareLink(),o=$('linkOut');o.value=u;o.hidden=false;return u}
-$('linkBtn').addEventListener('click',async()=>{const u=showLink();
+$('linkBtn').addEventListener('click',async()=>{const u=showLink();track('challenge_link_copy',{players:rivals.length+1});
   try{await navigator.clipboard.writeText(u);$('shareMsg').textContent='링크를 복사했습니다. 카톡 대화창에 붙여넣으세요.'}
   catch(e){const o=$('linkOut');o.focus();o.select();$('shareMsg').textContent='아래 링크를 길게 눌러 복사하세요.'}});
 $('linkOut').addEventListener('focus',e=>e.target.select());
 if(navigator.share&&matchMedia('(pointer:coarse)').matches){$('nativeShareBtn').hidden=false;
-  $('nativeShareBtn').addEventListener('click',async()=>{const u=showLink();try{await navigator.share({title:'타임머신 로또',text:shareText(),url:u})}catch(e){}})}
+  $('nativeShareBtn').addEventListener('click',async()=>{const u=showLink();track('challenge_share',{players:rivals.length+1});try{await navigator.share({title:'타임머신 로또',text:shareText(),url:u})}catch(e){}})}
 let cardFile=null,cardUrl='';
 function fitText(g,text,x,y,maxW,size,font){let s=size;do{g.font=font(s);if(g.measureText(text).width<=maxW)break;s-=4}while(s>24);g.fillText(text,x,y)}
 function rr(g,x,y,w,h,r){g.beginPath();if(g.roundRect)g.roundRect(x,y,w,h,r);else g.rect(x,y,w,h)}
@@ -573,22 +581,24 @@ async function makeCard(){
   return c;
 }
 $('cardBtn').addEventListener('click',async()=>{
-  if(!sim||pos<N)return;$('shareMsg').textContent='';
+  if(!sim||pos<N)return;$('shareMsg').textContent='';track('card_create',{mode:gmode()});
   const c=await makeCard();
   c.toBlob(b=>{if(!b)return;if(cardUrl)URL.revokeObjectURL(cardUrl);cardUrl=URL.createObjectURL(b);
     $('cardImg').src=cardUrl;$('cardSave').href=cardUrl;$('cardOut').hidden=false;
     try{cardFile=new File([b],'time-machine-lotto.png',{type:'image/png'});$('cardShare').hidden=!(navigator.canShare&&navigator.canShare({files:[cardFile]}))}catch(e){cardFile=null;$('cardShare').hidden=true}
     $('cardOut').scrollIntoView({block:'nearest',behavior:'smooth'})},'image/png');
 });
-$('cardShare').addEventListener('click',async()=>{if(!cardFile)return;try{await navigator.share({files:[cardFile],title:'타임머신 로또',text:shareText()})}catch(e){}});
+$('cardSave').addEventListener('click',()=>track('card_save'));
+$('cardShare').addEventListener('click',async()=>{if(!cardFile)return;track('card_share');try{await navigator.share({files:[cardFile],title:'타임머신 로또',text:shareText()})}catch(e){}});
 $('againBtn').addEventListener('click',()=>{document.querySelector('.slip').scrollIntoView({block:'start',behavior:'smooth'});$('cell1').focus({preventScroll:true})});
-$('replayBtn').addEventListener('click',()=>{begin();$('machine').scrollIntoView({block:'nearest',behavior:'smooth'});play()});
+$('replayBtn').addEventListener('click',()=>{begin();track('game_replay',{mode:gmode()});$('machine').scrollIntoView({block:'nearest',behavior:'smooth'});play()});
 
 /* ---------- 시작 / 상태 보존 ---------- */
 function start(data){
   try{const q=new URLSearchParams(location.search).get('d')||(location.hash.startsWith('#d=')?location.hash.slice(3):'');
     rivals=parsePlayers(q);rivals.forEach(r=>r.sim=simulate(r.picks));
-    if(rivals.length&&!(data&&Array.isArray(data.picks)))picks=new Set()}catch(e){rivals=[]}
+    if(rivals.length&&!(data&&Array.isArray(data.picks)))picks=new Set();
+    if(rivals.length)track('challenge_open',{players:rivals.length})}catch(e){rivals=[]}
   if(data&&Array.isArray(data.picks)&&data.picks.every(n=>Number.isInteger(n)&&n>=1&&n<=45)){picks=new Set(data.picks);pickLabel=data.label||''}
   if(typeof data?.speed==='number'&&SPEEDS[data.speed]){speed=data.speed;document.querySelectorAll('.seg button').forEach(x=>x.setAttribute('aria-pressed',+x.dataset.speed===speed?'true':'false'))}
   picksChanged();

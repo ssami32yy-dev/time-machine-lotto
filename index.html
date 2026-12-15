@@ -5,6 +5,12 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>타임머신 로또</title>
 <meta name="claude:search" content="로또 6/45 번호 6개를 고르면 2002년 1회부터 1254회까지 같은 번호로 매주 한 장씩 샀다고 가정해 실제 당첨번호와 맞춰 보는 시뮬레이션 게임입니다. 회차가 빠르게 넘어가며 쓴 돈, 받은 돈, 손익 그래프와 당첨 기록이 쌓입니다. 흰 용지 모양의 번호 선택판과 어두운 전광판 화면으로 구성되어 있습니다. 로또 백테스트, 로또 타임머신, 과거 당첨번호 시뮬레이터라고도 부를 수 있습니다.">
+<meta property="og:type" content="website">
+<meta property="og:title" content="타임머신 로또">
+<meta property="og:description" content="내 번호로 2002년부터 매주 로또를 샀다면? 실제 당첨번호 1,254회로 돌려 봅니다.">
+<meta property="og:image" content="https://ssami32yy-dev.github.io/time-machine-lotto/og.png">
+<meta property="og:url" content="https://ssami32yy-dev.github.io/time-machine-lotto/">
+<meta name="twitter:card" content="summary_large_image">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&display=swap">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
@@ -67,6 +73,30 @@ button:focus-visible,a:focus-visible{outline:3px solid var(--b2);outline-offset:
 .fine{margin:12px 0 0;font-size:13px;color:var(--muted)}
 </style>
 <main class="wrap">
+<style>
+.duel{background:var(--sheet);border:1px solid var(--line);border-left:10px solid var(--print);border-radius:4px;padding:18px 20px;margin-bottom:20px}
+.duel .eyebrow{margin:0 0 2px;font-size:13px;font-weight:700;color:var(--print)}
+.duel h2{margin:0;font-family:var(--display);font-weight:400;font-size:clamp(24px,4vw,34px);line-height:1.15;text-wrap:balance}
+.duel-sub{margin:6px 0 12px;color:var(--muted);font-size:15px}
+.plist{list-style:none;margin:0;padding:0;border-top:1px solid var(--line)}
+.plist li{display:grid;grid-template-columns:auto auto minmax(0,1fr) auto;gap:6px 10px;align-items:center;padding:9px 2px;border-bottom:1px solid var(--line);font-size:15px}
+.plist .rkn{font-weight:800;font-variant-numeric:tabular-nums;min-width:2.2em;color:var(--muted)}
+.plist .dot{width:10px;height:10px;border-radius:50%}
+.plist .nm{font-weight:700;overflow-wrap:anywhere}
+.plist .nm small{font-weight:600;color:var(--print);margin-left:6px}
+.plist .amt{font-weight:800;font-variant-numeric:tabular-nums;text-align:right}
+.plist .amt.pos{color:var(--gain)}.plist .amt.neg{color:var(--loss)}
+.plist .nums{grid-column:2/-1;display:flex;gap:4px;flex-wrap:wrap}
+.plist .nums .ball{width:26px;height:26px;font-size:12px}
+.plist .nums .ball.q{background:transparent;color:var(--muted);box-shadow:inset 0 0 0 1.5px var(--line)}
+.plist li.me{background:var(--print-soft)}
+</style>
+<section class="duel" id="duel" aria-labelledby="duelTitle" hidden>
+  <p class="eyebrow">친구 대결</p>
+  <h2 id="duelTitle"></h2>
+  <p class="duel-sub" id="duelSub"></p>
+  <ol class="plist" id="duelList"></ol>
+</section>
 <div class="stage">
 <section class="slip" aria-labelledby="slipTitle">
   <div class="slip-head">
@@ -121,6 +151,13 @@ button:focus-visible,a:focus-visible{outline:3px solid var(--b2);outline-offset:
 .ledger dd{margin:2px 0 0;font-size:clamp(15px,3.6vw,22px);font-weight:800;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
 .ledger .pos{color:var(--gain-on)}.ledger .neg{color:var(--loss-on)}
 @media (max-width:460px){.ledger{grid-template-columns:1fr}}
+.board{list-style:none;margin:0 0 14px;padding:0;display:grid;gap:4px}
+.board li{display:grid;grid-template-columns:auto auto minmax(0,1fr) auto;gap:8px;align-items:center;padding:6px 10px;border-radius:8px;background:var(--panel-2);font-size:14px}
+.board .rkn{font-weight:800;color:var(--panel-muted);font-variant-numeric:tabular-nums;min-width:2em}
+.board .dot{width:9px;height:9px;border-radius:50%}
+.board .nm{font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.board .amt{font-weight:800;font-variant-numeric:tabular-nums}
+.board li.me{box-shadow:inset 0 0 0 1.5px var(--panel-fg)}
 .chart{position:relative;height:190px}
 .chart canvas{display:block;width:100%;height:100%}
 .chart-cap{margin:6px 0 0;font-size:12px;color:var(--panel-muted)}
@@ -164,6 +201,7 @@ button:focus-visible,a:focus-visible{outline:3px solid var(--b2);outline-offset:
     <div><dt>받은 돈</dt><dd id="won">0원</dd></div>
     <div><dt>손익</dt><dd id="net">0원</dd></div>
   </dl>
+  <ol class="board" id="board" aria-label="현재 순위" hidden></ol>
   <div class="chart"><canvas id="chart" role="img" aria-label="회차별 누적 손익 그래프"></canvas></div>
   <p class="chart-cap">누적 손익(받은 돈 − 쓴 돈). 점은 4등 이상 당첨 회차입니다.</p>
   <div class="log-head"><h3>당첨 기록</h3><span id="logCount">0건</span></div>
@@ -191,6 +229,22 @@ table.rk th,table.rk td{padding:8px 4px;border-bottom:1px solid var(--line);text
 table.rk th:first-child,table.rk td:first-child{text-align:left}
 table.rk thead th{font-size:12px;color:var(--muted);font-weight:600}
 table.rk tfoot td{font-weight:800;border-bottom:0}
+.verdict{margin-top:26px;padding-top:20px;border-top:1px solid var(--line)}
+.verdict h3{margin:0 0 10px;font-family:var(--display);font-weight:400;font-size:clamp(22px,3.6vw,30px);line-height:1.2;text-wrap:balance}
+.share{margin-top:26px;padding-top:20px;border-top:1px solid var(--line)}
+.share h3{margin:0 0 4px;font-size:17px}
+.share-sub{margin:0 0 12px;color:var(--muted);font-size:14px;max-width:60ch}
+.share-row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.share-row label{font-size:14px;font-weight:700}
+.share-row input[type=text]{font:inherit;border:1px solid var(--line);border-radius:10px;padding:10px 12px;background:#fff;color:var(--ink);width:9.5em}
+.share-row button,.card-actions a,.card-actions button{font:inherit;font-weight:700;border:1px solid var(--print);background:var(--print);color:#fff;border-radius:10px;padding:10px 16px;text-decoration:none;cursor:pointer}
+.share-row button.ghost,.card-actions button{background:transparent;color:var(--ink);border-color:var(--ink)}
+#linkOut{display:block;width:100%;margin-top:10px;font:inherit;font-size:13px;border:1px solid var(--line);border-radius:8px;padding:8px 10px;background:#fff;color:var(--muted)}
+.share-msg{margin:8px 0 0;font-size:14px;font-weight:700;color:var(--gain);min-height:1.4em}
+.card-out{margin-top:14px;display:grid;gap:12px;justify-items:start}
+.card-out img{width:min(100%,360px);border:1px solid var(--line);border-radius:6px;display:block}
+.card-actions{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.card-actions .hint{font-size:13px;color:var(--muted)}
 .again{display:flex;gap:8px;flex-wrap:wrap;margin-top:22px}
 .again button{border:1px solid var(--ink);background:var(--ink);color:#fff;border-radius:10px;padding:11px 18px;font-weight:700}
 .again button.ghost{background:transparent;color:var(--ink)}
@@ -215,6 +269,31 @@ table.rk tfoot td{font-weight:800;border-bottom:0}
         <tbody id="rkBody"></tbody>
         <tfoot><tr><td>합계</td><td id="rkCnt"></td><td id="rkSum"></td></tr></tfoot>
       </table>
+    </div>
+  </div>
+  <div class="verdict" id="verdict" hidden>
+    <h3 id="verdictTitle"></h3>
+    <ol class="plist" id="finalList"></ol>
+  </div>
+  <div class="share" id="share">
+    <h3>친구와 겨루기</h3>
+    <p class="share-sub">링크를 받은 친구가 번호를 넣으면 같은 24년을 나란히 달리고 순위가 매겨집니다. 내 번호는 친구가 도착한 뒤에 공개됩니다. 친구가 자기 결과를 더한 링크를 다시 돌리면 여러 명이 겨룰 수 있습니다.</p>
+    <div class="share-row">
+      <label for="nick">닉네임</label>
+      <input id="nick" type="text" maxlength="10" placeholder="나" autocomplete="off">
+      <button type="button" id="linkBtn">도전장 링크 복사</button>
+      <button type="button" id="nativeShareBtn" hidden>공유하기</button>
+      <button type="button" class="ghost" id="cardBtn">결과 카드 만들기</button>
+    </div>
+    <input id="linkOut" type="text" readonly aria-label="대결 링크" hidden>
+    <p class="share-msg" id="shareMsg" aria-live="polite"></p>
+    <div class="card-out" id="cardOut" hidden>
+      <img id="cardImg" alt="결과 카드 미리보기">
+      <div class="card-actions">
+        <a id="cardSave" download="타임머신로또.png">이미지 저장</a>
+        <button type="button" id="cardShare" hidden>이미지 공유</button>
+        <span class="hint">저장이 안 되면 이미지를 길게 눌러 저장하세요.</span>
+      </div>
     </div>
   </div>
   <div class="again">
@@ -275,6 +354,47 @@ const ymd=d=>d.getUTCFullYear()+'.'+String(d.getUTCMonth()+1).padStart(2,'0')+'.
 const ball=(n,on,extra)=>`<span class="ball ${on?cls(n)+' hit':'off'}${extra||''}">${n}</span>`;
 
 const SPEEDS=[14,70,360], HOLD=[0,3600,2400,1500,650];
+const BASE='https://ssami32yy-dev.github.io/time-machine-lotto/';
+const RCOL=['#69c8f2','#b0d840','#ff7272','#fbc400','#c9a0ff','#5fd3c4','#ff9f5a','#aaaaaa'];
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let rivals=[];
+const netAt=(s,i)=>i<0?0:s.cumWon[i]-s.cumSpent[i];
+function parsePlayers(str){
+  const out=[];
+  for(const part of String(str||'').split('~')){
+    const f=part.split('.');if(f.length<7)continue;
+    const nums=f.slice(-6).map(Number);
+    if(!nums.every(n=>Number.isInteger(n)&&n>=1&&n<=45)||new Set(nums).size!==6)continue;
+    let name='';try{name=decodeURIComponent(f.slice(0,-6).join('.'))}catch(e){}
+    name=name.replace(/\s+/g,' ').trim().slice(0,10)||('친구'+(out.length+1));
+    out.push({name,picks:nums.sort((a,b)=>a-b)});
+    if(out.length>=8)break;
+  }
+  return out;
+}
+const encName=n=>encodeURIComponent(n).replace(/[.~!'()*]/g,c=>'%'+c.charCodeAt(0).toString(16).toUpperCase());
+const buildLink=list=>BASE+'?d='+list.map(p=>encName(p.name)+'.'+p.picks.join('.')).join('~');
+const myName=()=>($('nick').value||'').replace(/\s+/g,' ').trim().slice(0,10);
+function standings(i,withMe){
+  const rows=rivals.map((r,k)=>({name:r.name,picks:r.picks,net:netAt(r.sim,i),col:RCOL[k%RCOL.length],me:false}));
+  if(withMe&&sim)rows.push({name:myName()||'나',picks:[...picks].sort((a,b)=>a-b),net:netAt(sim,i),col:'#ffffff',me:true});
+  return rows.sort((a,b)=>b.net-a.net);
+}
+function playerRows(rows,reveal,light){
+  return rows.map((p,k)=>`<li class="${p.me?'me':''}"><span class="rkn">${k+1}위</span><span class="dot" style="background:${p.me&&light?'var(--ink)':p.col}"></span><span class="nm">${esc(p.name)}${p.me&&p.name!=='나'?'<small>나</small>':''}</span><span class="amt ${p.net>0?'pos':p.net<0?'neg':''}">${signed(p.net)}</span><span class="nums">${reveal||p.me?p.picks.map(n=>`<span class="ball ${cls(n)}">${n}</span>`).join(''):'<span class="ball q">?</span>'.repeat(6)}</span></li>`).join('');
+}
+function renderDuel(){
+  const el=$('duel');if(!rivals.length){el.hidden=true;return}
+  el.hidden=false;const done=!!sim&&pos>=N;
+  $('duelTitle').textContent=rivals.length===1?`${rivals[0].name} 님의 도전장이 도착했습니다`:`${rivals.length}명이 겨루고 있는 대결입니다`;
+  $('duelSub').textContent=done?'도착했습니다. 모두의 번호를 공개합니다.':'번호 6개를 골라 출발하면 같은 24년을 나란히 달립니다. 상대 번호는 도착한 뒤에 공개됩니다.';
+  $('duelList').innerHTML=playerRows(standings(N-1,done),done,true);
+}
+function paintBoard(){
+  const el=$('board');if(!rivals.length||!sim){el.hidden=true;return}
+  el.hidden=false;
+  el.innerHTML=standings(pos-1,true).map((p,k)=>`<li class="${p.me?'me':''}"><span class="rkn">${k+1}위</span><span class="dot" style="background:${p.col}"></span><span class="nm">${esc(p.name)}</span><span class="amt" style="color:${p.net>0?'var(--gain-on)':p.net<0?'var(--loss-on)':'inherit'}">${signed(p.net)}</span></li>`).join('');
+}
 let picks=new Set([4,18,19,20,23,44]), pickLabel='', sim=null, pos=0, playing=false, speed=2, acc=0, last=0, holdUntil=0, raf=0, shownHits=-1;
 
 /* ---------- 용지 ---------- */
@@ -302,8 +422,8 @@ $('goBtn').addEventListener('click',()=>{
 
 /* ---------- 진행 ---------- */
 function resetRun(){stop();sim=null;pos=0;shownHits=-1;$('result').hidden=true;$('playBtn').disabled=true;$('skipBtn').disabled=true;$('playBtn').textContent='재생';
-  $('status').textContent='번호를 고르고 출발하면 1회부터 실제 당첨번호와 맞춰 봅니다.';paint()}
-function begin(){stop();sim=simulate([...picks]);pos=0;acc=0;holdUntil=0;shownHits=-1;$('result').hidden=true;$('playBtn').disabled=false;$('skipBtn').disabled=false;$('status').textContent='';paint()}
+  $('status').textContent='번호를 고르고 출발하면 1회부터 실제 당첨번호와 맞춰 봅니다.';paint();renderDuel()}
+function begin(){stop();sim=simulate([...picks]);pos=0;acc=0;holdUntil=0;shownHits=-1;$('result').hidden=true;$('playBtn').disabled=false;$('skipBtn').disabled=false;$('status').textContent='';paint();renderDuel()}
 function play(){if(!sim)return;if(pos>=N){begin()}playing=true;last=performance.now();$('playBtn').textContent='일시정지';if(!raf)raf=requestAnimationFrame(frame)}
 function stop(){playing=false;if(raf){cancelAnimationFrame(raf);raf=0}if(sim&&pos<N)$('playBtn').textContent=pos?'계속':'재생'}
 function frame(t){
@@ -343,7 +463,7 @@ function paint(){
   const s=i<0?0:sim.cumSpent[i], w=i<0?0:sim.cumWon[i], net=w-s;
   $('spent').textContent=won(s);$('won').textContent=won(w);
   const ne=$('net');ne.textContent=signed(net);ne.className=net>0?'pos':net<0?'neg':'';
-  paintLog();drawChart();
+  paintLog();paintBoard();drawChart();
 }
 function paintLog(){
   let hits=0;if(sim)for(let i=0;i<pos;i++)if(sim.rank[i])hits++;
@@ -363,7 +483,7 @@ function drawChart(){
   cx.setTransform(dpr,0,0,dpr,0,0);cx.clearRect(0,0,W,H);
   const L=8,R=58,T=14,B=20,pw=W-L-R,ph=H-T-B;
   let lo=-1341000,hi=0;
-  if(sim){lo=0;hi=0;for(let i=0;i<N;i++){const n=sim.cumWon[i]-sim.cumSpent[i];if(n<lo)lo=n;if(n>hi)hi=n}}
+  if(sim){lo=0;hi=0;for(const s of [sim,...rivals.map(r=>r.sim)])for(let i=0;i<N;i++){const n=s.cumWon[i]-s.cumSpent[i];if(n<lo)lo=n;if(n>hi)hi=n}}
   const span=(hi-lo)||1,X=i=>L+pw*i/(N-1),Y=n=>T+ph*(hi-n)/span;
   cx.font='11px '+v('--body');cx.textBaseline='middle';
   cx.strokeStyle='#2b2f39';cx.lineWidth=1;cx.fillStyle=v('--panel-muted');cx.textAlign='center';
@@ -375,6 +495,7 @@ function drawChart(){
   if(lo<0&&Y(lo)-Y(0)>14)cx.fillText(short(lo),L+pw+8,Y(lo));
   if(!sim||pos<1)return;
   const end=pos-1,endNet=sim.cumWon[end]-sim.cumSpent[end],col=endNet>=0?v('--gain-on'):v('--loss-on');
+  rivals.forEach((r,k)=>{cx.beginPath();cx.moveTo(X(0),Y(0));for(let i=0;i<=end;i++)cx.lineTo(X(i),Y(netAt(r.sim,i)));cx.strokeStyle=RCOL[k%RCOL.length];cx.globalAlpha=.75;cx.lineWidth=1.25;cx.lineJoin='round';cx.stroke();cx.globalAlpha=1});
   cx.beginPath();cx.moveTo(X(0),Y(0));
   for(let i=0;i<=end;i++)cx.lineTo(X(i),Y(sim.cumWon[i]-sim.cumSpent[i]));
   cx.strokeStyle=col;cx.lineWidth=2;cx.lineJoin='round';cx.stroke();
@@ -398,13 +519,76 @@ function showResult(){
   $('nearTitle').textContent=rk&&rk<=3?'최고의 순간':'가장 아까웠던 회차';
   $('nearRow').innerHTML=r.slice(0,6).map(n=>ball(n,picks.has(n))).join('')+'<span>+</span>'+ball(r[6],picks.has(r[6]));
   $('nearNote').textContent=`${best+1}회(${ymd(dateOf(best))}) · ${sim.match[best]}개 일치`+(rk?` · ${rk}등 ${won(sim.prize[best])}`:' · 낙첨')+(rk===1?'':sim.match[best]<6?` · 1등까지 ${6-sim.match[best]}개 모자랐습니다.`:'');
+  renderDuel();
+  const vd=$('verdict');
+  if(rivals.length){
+    const rows=standings(N-1,true),mi=rows.findIndex(p=>p.me),me=rows[mi];let title;
+    if(rivals.length===1){const o=rows[1-mi],d=Math.abs(me.net-o.net);title=d===0?`${o.name} 님과 비겼습니다`:mi===0?`${o.name} 님을 ${won(d)} 차이로 이겼습니다`:`${o.name} 님에게 ${won(d)} 차이로 졌습니다`}
+    else title=mi===0?`${rows.length}명 중 1위입니다`:`${rows.length}명 중 ${mi+1}위입니다. 1위는 ${rows[0].name} 님입니다`;
+    $('verdictTitle').textContent=title;$('finalList').innerHTML=playerRows(rows,true,true);vd.hidden=false;
+    $('linkBtn').textContent='내 결과를 더한 링크 복사';
+  }else{vd.hidden=true;$('linkBtn').textContent='도전장 링크 복사'}
+  $('cardOut').hidden=true;$('linkOut').hidden=true;$('shareMsg').textContent='';
   $('result').hidden=false;
 }
+/* ---------- 공유 ---------- */
+function shareLink(){return buildLink([...rivals.slice(-7).map(r=>({name:r.name,picks:r.picks})),{name:myName()||'친구',picks:[...picks].sort((a,b)=>a-b)}])}
+function shareText(){const net=netAt(sim,N-1);return `타임머신 로또: 내 번호로 24년을 샀더니 ${signed(net)}. 이길 수 있으면 이겨 보세요.`}
+function showLink(){const u=shareLink(),o=$('linkOut');o.value=u;o.hidden=false;return u}
+$('linkBtn').addEventListener('click',async()=>{const u=showLink();
+  try{await navigator.clipboard.writeText(u);$('shareMsg').textContent='링크를 복사했습니다. 카톡 대화창에 붙여넣으세요.'}
+  catch(e){const o=$('linkOut');o.focus();o.select();$('shareMsg').textContent='아래 링크를 길게 눌러 복사하세요.'}});
+$('linkOut').addEventListener('focus',e=>e.target.select());
+if(navigator.share&&matchMedia('(pointer:coarse)').matches){$('nativeShareBtn').hidden=false;
+  $('nativeShareBtn').addEventListener('click',async()=>{const u=showLink();try{await navigator.share({title:'타임머신 로또',text:shareText(),url:u})}catch(e){}})}
+let cardFile=null,cardUrl='';
+function fitText(g,text,x,y,maxW,size,font){let s=size;do{g.font=font(s);if(g.measureText(text).width<=maxW)break;s-=4}while(s>24);g.fillText(text,x,y)}
+function rr(g,x,y,w,h,r){g.beginPath();if(g.roundRect)g.roundRect(x,y,w,h,r);else g.rect(x,y,w,h)}
+async function makeCard(){
+  const W=1080,H=1350,c=document.createElement('canvas');c.width=W;c.height=H;const g=c.getContext('2d');
+  try{await Promise.all([document.fonts.load('400 96px "Black Han Sans"','타임머신 로또 0123'),document.fonts.load('700 40px "Pretendard Variable"','가나다 0123')])}catch(e){}
+  const css=getComputedStyle(document.documentElement),v=k=>css.getPropertyValue(k).trim(),DISP=v('--display'),BODY=v('--body');
+  const s=sim.cumSpent[N-1],w=sim.cumWon[N-1],net=w-s,arr=[...picks].sort((a,b)=>a-b),name=myName(),duel=rivals.length>0;
+  const BC={c1:v('--b1'),c2:v('--b2'),c3:v('--b3'),c4:v('--b4'),c5:v('--b5')};
+  g.fillStyle='#fbfbf8';g.fillRect(0,0,W,H);g.fillStyle=v('--print');g.fillRect(0,0,W,30);
+  g.textBaseline='alphabetic';g.textAlign='left';
+  g.fillStyle=v('--print');g.font='700 30px '+BODY;g.fillText('로또 6/45 · 1회부터 '+N.toLocaleString('ko-KR')+'회까지 실제 당첨번호',72,112);
+  g.fillStyle='#16181d';g.font='400 108px '+DISP;g.fillText('타임머신 로또',66,226);
+  g.fillStyle='#5f655c';fitText(g,(name?name+' 님이 ':'')+'이 번호로 24년 동안 매주 한 장씩 샀다면',72,292,936,36,z=>'500 '+z+'px '+BODY);
+  arr.forEach((n,i)=>{const x=72+62+i*156,y=396;g.beginPath();g.arc(x,y,62,0,7);g.fillStyle=BC[cls(n)];g.fill();g.fillStyle='#16181d';g.font='800 54px '+BODY;g.textAlign='center';g.fillText(n,x,y+19)});
+  g.textAlign='left';g.fillStyle=net>=0?v('--gain'):v('--loss');fitText(g,signed(net),66,640,948,156,z=>'400 '+z+'px '+DISP);
+  g.fillStyle='#16181d';g.font='700 36px '+BODY;g.fillText(`수익률 ${(net/s*100>=0?'+':'−')+Math.abs(net/s*100).toFixed(1)}%`,72,708);
+  g.fillStyle='#5f655c';g.font='500 32px '+BODY;fitText(g,`쓴 돈 ${won(s)} · 받은 돈 ${won(w)}`,72,758,936,32,z=>'500 '+z+'px '+BODY);
+  g.fillStyle='#16181d';g.font='700 32px '+BODY;g.fillText([1,2,3,4,5].map(k=>`${k}등 ${sim.cnt[k]}`).join('   '),72,822);
+  const px=72,py=862,pw=936,ph=duel?196:336;rr(g,px,py,pw,ph,22);g.fillStyle='#13151a';g.fill();
+  let lo=0,hi=0;const all=[sim,...rivals.map(r=>r.sim)];for(const q of all)for(let i=0;i<N;i++){const n=netAt(q,i);if(n<lo)lo=n;if(n>hi)hi=n}
+  const sp=(hi-lo)||1,X=i=>px+28+(pw-56)*i/(N-1),Y=n=>py+26+(ph-52)*(hi-n)/sp;
+  g.strokeStyle='#4a505d';g.lineWidth=2;g.beginPath();g.moveTo(px+28,Y(0));g.lineTo(px+pw-28,Y(0));g.stroke();
+  const line=(q,col,lw)=>{g.beginPath();g.moveTo(X(0),Y(0));for(let i=0;i<N;i+=2)g.lineTo(X(i),Y(netAt(q,i)));g.lineTo(X(N-1),Y(netAt(q,N-1)));g.strokeStyle=col;g.lineWidth=lw;g.lineJoin='round';g.stroke()};
+  rivals.forEach((r,k)=>line(r.sim,RCOL[k%RCOL.length],2.5));line(sim,net>=0?v('--gain-on'):v('--loss-on'),duel?5:4);
+  if(duel){const rows=standings(N-1,true).slice(0,4);g.font='700 32px '+BODY;
+    rows.forEach((p,k)=>{const y=1108+k*46;g.textAlign='left';g.fillStyle='#5f655c';g.fillText((k+1)+'위',72,y);g.fillStyle='#16181d';g.fillText(p.name+(p.me&&p.name!=='나'?' (나)':''),150,y);g.textAlign='right';g.fillStyle=p.net>=0?v('--gain'):v('--loss');g.fillText(signed(p.net),1008,y)});g.textAlign='left'}
+  g.fillStyle='#5f655c';g.font='600 27px '+BODY;g.fillText(BASE.replace('https://','').replace(/\/$/,''),72,1298);
+  g.textAlign='right';g.fillText('세전 기준',1008,1298);
+  return c;
+}
+$('cardBtn').addEventListener('click',async()=>{
+  if(!sim||pos<N)return;$('shareMsg').textContent='';
+  const c=await makeCard();
+  c.toBlob(b=>{if(!b)return;if(cardUrl)URL.revokeObjectURL(cardUrl);cardUrl=URL.createObjectURL(b);
+    $('cardImg').src=cardUrl;$('cardSave').href=cardUrl;$('cardOut').hidden=false;
+    try{cardFile=new File([b],'time-machine-lotto.png',{type:'image/png'});$('cardShare').hidden=!(navigator.canShare&&navigator.canShare({files:[cardFile]}))}catch(e){cardFile=null;$('cardShare').hidden=true}
+    $('cardOut').scrollIntoView({block:'nearest',behavior:'smooth'})},'image/png');
+});
+$('cardShare').addEventListener('click',async()=>{if(!cardFile)return;try{await navigator.share({files:[cardFile],title:'타임머신 로또',text:shareText()})}catch(e){}});
 $('againBtn').addEventListener('click',()=>{document.querySelector('.slip').scrollIntoView({block:'start',behavior:'smooth'});$('cell1').focus({preventScroll:true})});
 $('replayBtn').addEventListener('click',()=>{begin();$('machine').scrollIntoView({block:'nearest',behavior:'smooth'});play()});
 
 /* ---------- 시작 / 상태 보존 ---------- */
 function start(data){
+  try{const q=new URLSearchParams(location.search).get('d')||(location.hash.startsWith('#d=')?location.hash.slice(3):'');
+    rivals=parsePlayers(q);rivals.forEach(r=>r.sim=simulate(r.picks));
+    if(rivals.length&&!(data&&Array.isArray(data.picks)))picks=new Set()}catch(e){rivals=[]}
   if(data&&Array.isArray(data.picks)&&data.picks.every(n=>Number.isInteger(n)&&n>=1&&n<=45)){picks=new Set(data.picks);pickLabel=data.label||''}
   if(typeof data?.speed==='number'&&SPEEDS[data.speed]){speed=data.speed;document.querySelectorAll('.seg button').forEach(x=>x.setAttribute('aria-pressed',+x.dataset.speed===speed?'true':'false'))}
   picksChanged();
